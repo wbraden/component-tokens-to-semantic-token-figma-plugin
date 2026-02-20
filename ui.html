@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Token Alias Converter</title>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --text: #1f2328;
+        --muted: #57606a;
+        --border: #d0d7de;
+        --primary: #0969da;
+        --primary-hover: #0550ae;
+        --danger: #cf222e;
+        --panel: #f6f8fa;
+      }
+
+      body {
+        margin: 0;
+        padding: 12px;
+        font: 12px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        color: var(--text);
+        background: var(--bg);
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: 14px;
+      }
+
+      p {
+        margin: 0 0 10px;
+        color: var(--muted);
+      }
+
+      .actions {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      button {
+        appearance: none;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 7px 12px;
+        font: inherit;
+        cursor: pointer;
+        background: #fff;
+      }
+
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      #run {
+        border-color: var(--primary);
+        background: var(--primary);
+        color: #fff;
+      }
+
+      #run:hover:enabled {
+        background: var(--primary-hover);
+        border-color: var(--primary-hover);
+      }
+
+      #cancel {
+        color: var(--danger);
+      }
+
+      #status {
+        margin-bottom: 10px;
+        color: var(--muted);
+      }
+
+      .summary {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: var(--panel);
+        padding: 10px;
+      }
+
+      .counts {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 8px;
+      }
+
+      .count {
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: #fff;
+        border: 1px solid var(--border);
+      }
+
+      .count strong {
+        margin-right: 4px;
+      }
+
+      #details {
+        margin: 0;
+        padding-left: 18px;
+        max-height: 220px;
+        overflow: auto;
+      }
+
+      #details li {
+        margin: 0 0 4px;
+      }
+
+      .empty {
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Token Alias Converter</h1>
+    <p>Convert bound variables named with a leading <code>_</code> to their final referenced variable.</p>
+
+    <div class="actions">
+      <button id="run">Convert Selection</button>
+      <button id="cancel">Cancel</button>
+    </div>
+
+    <div id="status">Ready.</div>
+
+    <div class="summary">
+      <div class="counts">
+        <span class="count"><strong>Converted</strong><span id="converted">0</span></span>
+        <span class="count"><strong>Skipped</strong><span id="skipped">0</span></span>
+        <span class="count"><strong>Errors</strong><span id="errors">0</span></span>
+      </div>
+      <ul id="details">
+        <li class="empty">Run conversion to see details.</li>
+      </ul>
+    </div>
+
+    <script>
+      const runButton = document.getElementById('run');
+      const cancelButton = document.getElementById('cancel');
+      const statusEl = document.getElementById('status');
+      const convertedEl = document.getElementById('converted');
+      const skippedEl = document.getElementById('skipped');
+      const errorsEl = document.getElementById('errors');
+      const detailsEl = document.getElementById('details');
+
+      function send(type) {
+        parent.postMessage({ pluginMessage: { type } }, '*');
+      }
+
+      function setRunning(running) {
+        runButton.disabled = running;
+        statusEl.textContent = running ? 'Running conversion...' : 'Ready.';
+      }
+
+      function renderDetails(details) {
+        detailsEl.innerHTML = '';
+        if (!details || details.length === 0) {
+          const li = document.createElement('li');
+          li.className = 'empty';
+          li.textContent = 'No matching bindings found.';
+          detailsEl.appendChild(li);
+          return;
+        }
+
+        for (const detail of details) {
+          const li = document.createElement('li');
+          const nodeName = detail.nodeName || detail.nodeId || 'Unknown node';
+          const path = detail.bindingPath || 'unknown-path';
+          const fromVar = detail.fromVar || 'unknown';
+          const toVar = detail.toVar ? ` -> ${detail.toVar}` : '';
+          const reason = detail.reason ? ` (${detail.reason})` : '';
+          li.textContent = `[${detail.status}] ${nodeName} :: ${path} :: ${fromVar}${toVar}${reason}`;
+          detailsEl.appendChild(li);
+        }
+      }
+
+      runButton.onclick = () => {
+        setRunning(true);
+        send('run-conversion');
+      };
+
+      cancelButton.onclick = () => {
+        send('cancel');
+      };
+
+      window.onmessage = (event) => {
+        const msg = event.data.pluginMessage;
+        if (!msg || msg.type !== 'summary') return;
+
+        convertedEl.textContent = String(msg.converted || 0);
+        skippedEl.textContent = String(msg.skipped || 0);
+        errorsEl.textContent = String(msg.errors || 0);
+        renderDetails(msg.details || []);
+        setRunning(false);
+      };
+    </script>
+  </body>
+</html>
